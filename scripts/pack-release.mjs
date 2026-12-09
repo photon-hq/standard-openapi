@@ -11,21 +11,21 @@ import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-// Buildspace's package-stage workflow runs this once for the staging build and once
-// for its production candidate. Every subpath's ESM and CJS entry is loaded
-// from the archive as packed, resolving dependencies from this checkout's
-// node_modules.
+// Buildspace's package-stage workflow runs this to pack the production candidate
+// at $RELEASE_VERSION. Every subpath's ESM and CJS entry is loaded from the
+// archive as packed, resolving dependencies from this checkout's node_modules.
 const stable = /^\d+\.\d+\.\d+$/u;
 const destination = process.env.PACK_DESTINATION;
 if (!destination) {
   throw new Error("PACK_DESTINATION is required");
 }
+const releaseVersion = process.env.RELEASE_VERSION;
+if (!releaseVersion || !stable.test(releaseVersion)) {
+  throw new Error("RELEASE_VERSION must be a stable X.Y.Z version");
+}
 const original = await readFile("package.json", "utf8");
 const manifest = JSON.parse(original);
-if (!stable.test(manifest.version)) {
-  throw new Error("package.json must declare a stable X.Y.Z version");
-}
-const version = `${manifest.version}${process.env.RELEASE_SUFFIX ?? ""}`;
+const version = `${releaseVersion}${process.env.RELEASE_SUFFIX ?? ""}`;
 execFileSync("pnpm", ["build"], { stdio: "inherit" });
 try {
   await writeFile(
